@@ -46,6 +46,7 @@ class EventSummary : public TObject
   static const Int_t peaksPerSpectrum = 3; /// The maximum number of frequency peaks per waveform spectrum
   static const Int_t numFracPowerWindows = 5;
   static const Int_t numBlastPowerBands = 3;
+  static const Int_t maxNumSinSubSol = 15; // The maximum number of sine subtraction solutions to save
 
   //------------------------------------------------------------------------------------
   /*************************************************************************************
@@ -65,7 +66,8 @@ class EventSummary : public TObject
    public:
     PointingHypothesis() : fContainer(NULL) { ; }
     Double_t phi = 0;  /// peak azimuth, degrees
-    Double_t theta = 0; /// peak elevation, degrees (NOT zenith)
+    Double_t theta = 0; /// peak theta, degrees (NOT zenith). Negative means up, positive means down (chosen for some ungodly reason in ANITA)
+    Double_t el = 0; /// peak elevation, degrees (NOT zenith) --> -1 * theta
     Double_t value = 0; /// peak value
 
     Double_t sigma_theta = 0;  /// sigma of theta
@@ -295,9 +297,14 @@ class EventSummary : public TObject
     Double_t snr; /// Signal to Noise of waveform
     Double_t peakHilbert;/// peak of hilbert envelope
 
-    std::vector<Double_t> sinsubtract_freq; //in GHz [Aug 2026 PUEO addition]
-    std::vector<Double_t> sinsubtract_phase; //from -pi to +pi [Aug 2026 PUEO addition]
-    std::vector<Double_t> sinsubtract_amp; //in nominal mV [Aug 2026 PUEO addition]
+    //The following vectors have comments of form [x, y, z]. Do not delete these!
+    //By putting those comments after, the float sizes are compressed, resulting in much smaller file sizes
+    //for freq and phase, the format of the comments means [min_val, max_val, bits per entry] --> each value is stored as a 16 bit float
+    //for amp, since the range of amplitudes isn't well constrainted, min_val = max_val = 0, meaning the range of that value is not constrainted, but whatever it is should be a 16 bit float
+
+    std::vector<Float_t> sinsubtract_freq; //[0,1.3,16] //in GHz [Aug 2026 PUEO addition]
+    std::vector<Float_t> sinsubtract_phase; //[-3.14159265,3.14159265,16] //from -pi to +pi [Aug 2026 PUEO addition]
+    std::vector<Float_t> sinsubtract_amp; //[0,0,16] //in nominal mV [Aug 2026 PUEO addition]
 
 
     Double_t getPhi() const;
@@ -313,7 +320,7 @@ class EventSummary : public TObject
     pueo::pol::pol_t     pol; //! DOES NOT PERSIST IN ROOT! the polarization
     Int_t                    ant; //! DOES NOT PERSIST IN ROOT! the antenna
 
-    ClassDefNV(ChannelInfo, 5);
+    ClassDefNV(ChannelInfo, 6);
   };
 
 
@@ -454,6 +461,7 @@ class EventSummary : public TObject
    public:
     SourceHypothesis() { reset(); }
     Double_t theta;
+    Double_t el; //just -1*theta, ie elevation where positive is up and negative is down
     Double_t phi;
     Double_t distance;
 
@@ -464,7 +472,7 @@ class EventSummary : public TObject
     void reset(); /// sets all the values to nonsense.  Sorry, mapHistoryVal means this is in source now
     virtual ~SourceHypothesis() { ; }
 
-    ClassDef(SourceHypothesis,1);
+    ClassDef(SourceHypothesis,2);
   };
 
 
@@ -545,6 +553,8 @@ class EventSummary : public TObject
   Int_t run; /// Run
   UInt_t eventNumber; /// Event number
   UInt_t realTime; /// Time of the event
+  Int_t best_pol; /// Index for most interesting polarization (0 for H, 1 for V)
+  Int_t best_peak; /// Index for the most interesting peak direction (0-2)
   /*Int_t nPeaks[pueo::pol::kNotAPol]; /// Number of peaks stored in this EventSummary (might be less than maxDirectionsPerPol)*/
   std::array<int, pueo::pol::kNotAPol> nPeaks; /// Number of peaks stored in this EventSummary (might be less than maxDirectionsPerPol)
 
