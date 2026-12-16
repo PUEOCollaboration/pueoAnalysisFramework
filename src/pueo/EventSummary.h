@@ -140,7 +140,7 @@ class EventSummary : public TObject
     void printEvent() const;
     friend class EventSummary;
 
-    ClassDefNV(PointingHypothesis,2);
+    ClassDefNV(PointingHypothesis,3);
   };
 
   /**
